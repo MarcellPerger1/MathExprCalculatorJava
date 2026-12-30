@@ -25,6 +25,16 @@ public class BasicDoubleSymbol implements LeafNode {
     }
 
     @Override
+    public String fmtWithParensIfRequired(Integer outerPrecedence, boolean ifEqualPrecedence) {
+        // A negative base must remain distinct from a negated power, including -0.0.
+        if (ifEqualPrecedence && Objects.equals(outerPrecedence, SymbolInfo.POW.precedence)
+            && Double.compare(value, 0.0) < 0) {
+            return fmtAlwaysParens();
+        }
+        return fmt();
+    }
+
+    @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
