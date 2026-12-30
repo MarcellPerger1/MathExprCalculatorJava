@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Field;
@@ -17,6 +18,25 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ParserTest {
+    @ParameterizedTest
+    @CsvSource({
+        "-(1 + 2), -3",
+        "--2 * 2, 4",
+        "-1**2, -1",
+        "(-2)**2, 4",
+        "2**-1, 0.5",
+        "2**-3**-2, 0.9258747122872905",
+        "2--1, 3",
+        "4*-2*(-1/-2), -4",
+        "-2e-3**2, -0.000004",
+        "(- (2 + 1))**2, 9"
+    })
+    void prefixMinus(String src, double expected) throws ExprParseException {
+        MathSymbol expr = new Parser(src).parse();
+        assertEquals(expected, expr.calculateValue(), 1e-12);
+        assertEquals(expected, new Parser(expr.fmt()).parse().calculateValue(), 1e-12);
+    }
+
     public static final int POW_PREC = SymbolInfo.POW.precedence;
     public static final int MUL_PREC = SymbolInfo.MUL.precedence;
     public static final int ADD_PREC = SymbolInfo.ADD.precedence;

@@ -1,14 +1,12 @@
 package net.marcellperger.mathexpr.parser;
 
 import net.marcellperger.mathexpr.*;
-import net.marcellperger.mathexpr.util.Pair;
 import net.marcellperger.mathexpr.util.Util;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
 import java.nio.CharBuffer;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Function;
@@ -66,6 +64,14 @@ public class Parser {
     public MathSymbol parseInfixPrecedenceLevel(int level) throws ExprParseException {
         discardWhitespace();
         if(level == 0) return parseParensOrLiteral();
+        // A leading minus applies to the whole power, including a signed exponent.
+        if (level == SymbolInfo.POW.precedence && advanceIf(c -> c == '-')) {
+            MathSymbol operand = parseInfixPrecedenceLevel(level);
+            if (operand instanceof BasicDoubleSymbol literal) {
+                return new BasicDoubleSymbol(-literal.calculateValue());
+            }
+            return new NegateOperation(operand);
+        }
         PrecedenceLevelInfo precInfo = SymbolInfo.PREC_LEVELS_INFO.get(level);
         if (precInfo == null) return parseInfixPrecedenceLevel(level - 1);
         MathSymbol left = parseInfixPrecedenceLevel(level - 1);
@@ -77,17 +83,10 @@ public class Parser {
     }
 
     private MathSymbol parseInfixPrecedenceLevel_RTL(MathSymbol left, PrecedenceLevelInfo precInfo) throws ExprParseException {
-        String op;
-        List<Pair<SymbolInfo, MathSymbol>> otherOps = new ArrayList<>();
-        while((op = discardMatchesNextAny_optionsSorted_removeWs(precInfo.sortedInfixes)) != null) {
-            otherOps.add(new Pair<>(
-                Util.getNotNull(precInfo.infixToSymbolMap, op),
-                parseInfixPrecedenceLevel(precInfo.precedence - 1)));
-        }
-        return otherOps.reversed().stream().reduce((rightpair, leftpair) ->
-            leftpair.asVars((preOp, argL) ->
-                new Pair<>(preOp, rightpair.asVars((midOp, argR) -> BinaryOperation.construct(argL, midOp, argR))))
-        ).map(p -> p.asVars((midOp, argR) -> BinaryOperation.construct(left, midOp, argR))).orElse(left);
+        String op = discardMatchesNextAny_optionsSorted_removeWs(precInfo.sortedInfixes);
+        if (op == null) return left;
+        MathSymbol right = parseInfixPrecedenceLevel(precInfo.precedence);
+        return BinaryOperation.construct(left, Util.getNotNull(precInfo.infixToSymbolMap, op), right);
     }
 
     private MathSymbol parseInfixPrecedenceLevel_LTR(MathSymbol left, PrecedenceLevelInfo precInfo) throws ExprParseException {
